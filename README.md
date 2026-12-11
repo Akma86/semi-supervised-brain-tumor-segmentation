@@ -89,51 +89,57 @@ This project benchmarks on the **BraTS-Africa (Sub-Saharan Africa - SSA)** multi
 ```text
 semi-supervised-brain-tumor-segmentation/
 ├── configs/
-│   ├── default_config.yaml          # Master hyperparameters and experiment settings
-│   └── dataset_config.yaml          # Modality and cohort configurations
+│   ├── brats2019_config.yaml        # BraTS 2019 dataset and pipeline settings
+│   └── default_config.yaml          # Master hyperparameters and BraTS-Africa settings
 ├── data/
-│   ├── BraTS-Africa/                # Raw NIfTI volumes (gitignored)
-│   │   ├── 51_OtherNeoplasms/
-│   │   └── 95_Glioma/
-│   ├── splits.json                  # Reproducible train/val/test & semi-supervised splits
-│   └── README.md                    # Detailed data documentation
+│   ├── BraTS-2019/                  # Raw BraTS 2019 NIfTI volumes (gitignored)
+│   ├── BraTS-Africa/                # Raw BraTS-Africa NIfTI volumes (gitignored)
+│   ├── splits.json                  # Reproducible BraTS-Africa splits
+│   └── splits_brats2019.json        # Reproducible BraTS 2019 splits
 ├── docs/
-│   └── references.md                # Synthesized literature review and methodology notes
+│   ├── benchmarks/                  # Tracked v2 benchmark JSON summaries
+│   ├── notes/                       # Terminology & local research notes
+│   ├── references/                  # Literature index (README.md) & PDF papers (gitignored)
+│   └── reports/                     # Experiment reports, SOTA comparison & Excel synthesis
 ├── notebooks/
-│   ├── 01_brats_dataset_exploration.ipynb # Interactive exploration, NIfTI inspection & 3D visualizations
-│   ├── 02_medsam_brain_tumor_segmentation.ipynb # MedSAM zero-shot prompting, PEFT fine-tuning & sub-region evaluation
-│   ├── 03_2d_vs_3d_medsam_analysis.ipynb # 2D slice stacking vs Native 3D vs Tri-Planar 2.5D consensus analysis
-│   └── 04_hierarchical_pseudolabel_refinement.ipynb # Hierarchy-aware pseudo-labeling & SAM-Med3D refinement
-├── references/
-│   ├── papers/                      # Research paper PDFs (gitignored for repository hygiene)
-│   └── README.md                    # Literature index of all 23 reference papers
+│   ├── 01_brats_dataset_exploration.ipynb
+│   ├── 02_medsam_brain_tumor_segmentation.ipynb
+│   ├── 03_2d_vs_3d_medsam_analysis.ipynb
+│   ├── 04_hierarchical_pseudolabel_refinement.ipynb
+│   └── archive/                     # Superseded draft notebooks
 ├── scripts/
 │   ├── prepare_splits.py            # Generates stratified semi-supervised partitions
-│   ├── train_semi_supervised.py     # Training script for Mean Teacher / Consistency
-│   └── evaluate_metrics.py          # Evaluation script for Dice (WT, TC, ET) & HD95
+│   ├── train_supervised.py          # Supervised baseline training (2.5D SegResNet / UNet)
+│   ├── train_semi_supervised.py     # Triage + MedSAM soft-blend semi-supervised training
+│   ├── evaluate_metrics.py          # Evaluation script for Dice (WT, TC, ET) & HD95
+│   ├── run_brats2019_benchmarks.py  # Unified BraTS 2019 benchmark orchestrator
+│   ├── benchmarks/                  # Secondary benchmark runners (all/combined/supervised)
+│   └── tools/                       # Excel exporters & notebook generator utilities
 ├── src/
 │   ├── data/
-│   │   ├── brats_dataset.py         # PyTorch Dataset for 3D/2D BraTS NIfTI loading
-│   │   └── transforms.py            # Normalization, bounding box prompts, spatial crops
+│   │   ├── brats_dataset.py         # PyTorch Dataset for 3D/2.5D/2D BraTS NIfTI loading
+│   │   └── transforms.py            # Normalization, bounding box prompts, slice augmentations
 │   ├── models/
-│   │   ├── foundation_models.py     # Multi-modal fusion & foundation model adapters
-│   │   └── segmentation_heads.py    # Combined Dice-CE loss & prediction heads
+│   │   ├── foundation_models.py     # SegResNet, MiniUNet, and foundation adapters
+│   │   └── segmentation_heads.py    # DiceCE & SubregionDiceCE losses
 │   ├── semi_supervised/
 │   │   ├── consistency.py           # Consistency loss & sigmoid rampup schedules
 │   │   ├── decision_engine.py       # Tri-way decision triage (ACCEPT, REFINE, REJECT)
 │   │   ├── hierarchical_pipeline.py # End-to-end pseudo-labeling & refinement pipeline
-│   │   ├── hierarchical_prompter.py # Coarse-to-fine SAM refiner (WT -> TC -> ET)
-│   │   ├── hierarchy.py             # Anatomical hierarchy verification (ET ⊆ TC ⊆ WT)
+│   │   ├── hierarchical_prompter.py # Coarse-to-fine MedSAM refiner (WT -> TC -> ET)
+│   │   ├── hierarchy.py             # Anatomical hierarchy verification (ET <= TC <= WT)
 │   │   ├── mean_teacher.py          # Mean Teacher framework with EMA updates
 │   │   └── reliability.py           # Shannon entropy & regional reliability metrics
 │   └── utils/
-│       ├── metrics.py               # Dice score, HD95, and sub-region aggregations
+│       ├── metrics.py               # 3D Dice score, 4-view TTA, postprocessing, HD95
+│       ├── training_helpers.py      # Shared training loops & semi-supervised collation
 │       └── visualization.py         # Multi-slice & tri-planar visualization utilities
 ├── tests/
 │   ├── test_dataset_loader.py       # Unit tests for data pipeline verification
-│   └── test_hierarchy_and_decision.py # Unit tests for hierarchy, reliability & decision engine
+│   └── test_hierarchy_and_decision.py # Unit tests for hierarchy, reliability & triage
 ├── environment.yml                  # Conda environment specification
 ├── requirements.txt                 # Pip dependency list
+├── pytest.ini                       # Pytest configuration
 ├── LICENSE                          # MIT License
 └── README.md                        # Master project documentation
 ```
@@ -272,7 +278,7 @@ Performance is benchmarked against the standard BraTS evaluation protocol:
 - **MedSAM:** *Segment Anything in Medical Images*, Nature Communications, 2024.
 - **BraTS Benchmark:** *The Multimodal Brain Tumor Image Segmentation Benchmark*, IEEE TMI.
 
-Full list of 23 literature references cataloged in [`references/README.md`](references/README.md).
+Full list of reference literature cataloged in [`docs/references/README.md`](docs/references/README.md).
 
 ---
 

@@ -217,7 +217,10 @@ def main():
 
     # Automatically Export to Styled Excel Workbook
     try:
-        from scripts.export_to_excel import build_excel_report
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from scripts.tools.export_to_excel import build_excel_report
         excel_out = os.path.join(out_dir, "benchmark_master_results.xlsx")
         build_excel_report(
             output_path=excel_out,

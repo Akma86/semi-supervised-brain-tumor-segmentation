@@ -92,3 +92,35 @@ def test_segresnet_and_25d_dataset_packing(tmp_path):
     assert s1['image'].shape == (12, 32, 32)
     assert s1['mask'].shape == (32, 32)
 
+
+
+
+def test_disk_mmap_cache_roundtrip(tmp_path):
+    import nibabel as nib
+
+    data_root = tmp_path / "cohort"
+    pat_dir = data_root / "PAT_001"
+    pat_dir.mkdir(parents=True)
+
+    affine = np.eye(4, dtype=np.float32)
+    for mod in ['t1c', 't1n', 't2f', 't2w']:
+        arr = np.random.rand(16, 16, 8).astype(np.float32) + 0.5
+        nib.save(nib.Nifti1Image(arr, affine), str(pat_dir / f"PAT_001-{mod}.nii.gz"))
+    seg = np.zeros((16, 16, 8), dtype=np.uint8)
+    seg[4:12, 4:12, 2:6] = 2
+    seg[6:10, 6:10, 3:5] = 4
+    nib.save(nib.Nifti1Image(seg, affine), str(pat_dir / "PAT_001-seg.nii.gz"))
+
+    cache_dir = str(tmp_path / ".cache_test")
+    ds1 = BraTSDataset(data_dir=str(data_root), is_labeled=True, mode='2.5d', disk_cache_dir=cache_dir)
+    e1 = ds1.get_patient_volume_entry(0)
+    assert isinstance(e1['image_crop'], np.memmap)
+    assert len(e1['tumor_slices']) == 4
+
+    ds2 = BraTSDataset(data_dir=str(data_root), is_labeled=True, mode='2.5d', disk_cache_dir=cache_dir)
+    e2 = ds2.get_patient_volume_entry(0)
+    assert isinstance(e2['image_crop'], np.memmap)
+    assert np.allclose(np.asarray(e1['image_crop']), np.asarray(e2['image_crop']))
+    sample = ds2[0]
+    assert sample['image'].shape == (12, 16, 16)
+    assert sample['mask'].shape == (16, 16)

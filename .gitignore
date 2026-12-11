@@ -76,6 +76,7 @@ medsam_repo/
 # Medical Imaging Data & NIfTI Files (Keep repository lightweight)
 data/BraTS-Africa/
 data/BraTS-2019/
+data/.cache_*/
 data/*.zip
 *.zip
 data/raw/
@@ -85,15 +86,19 @@ data/processed/
 *.dcm
 *.h5
 *.hdf5
+*.npy
 *.npz
 
 # Large PDF reference papers (>100MB / copyright protected)
-# (Keep documentation and summaries in docs/ and references/README.md)
+# (Keep documentation and summaries in docs/reports/ and docs/references/README.md)
 references/papers/
+docs/references/papers/
 *.pdf
 
 # Local draft notes, scratchpads, and bibliographies
 Catatan.txt
+docs/notes/catatan_scratch.txt
 benerin.txt
 refs.bib
 *.bib
+!build_paper/refs.bib

@@ -965,11 +965,10 @@ def create_excel_workbook(output_path: str):
 
 
 def main():
-    out1 = "docs/hasil_ekstraksi_lengkap_39_paper_ssl.xlsx"
-    out2 = "docs/hasil_ekstraksi_paper_ssl.xlsx"
-    create_excel_workbook(out1)
-    create_excel_workbook(out2)
-    print("All extraction workbooks successfully built and synced!")
+    out = "docs/reports/hasil_ekstraksi_paper_ssl.xlsx"
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    create_excel_workbook(out)
+    print("Literature extraction workbook successfully built!")
 
 
 if __name__ == "__main__":

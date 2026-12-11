@@ -43,6 +43,7 @@ from src.utils.training_helpers import (
     evaluate_and_checkpoint,
     finalize_val_and_test,
     resolve_dataset_config,
+    resolve_disk_cache_dir,
     train_one_epoch,
     wrap_multi_slice_dataset,
 )
@@ -341,6 +342,7 @@ def main():
     print(f"\n[Semi-Supervised] ratio={args.ratio} ({len(labeled_ids)} labeled, {len(unlabeled_ids)} unlabeled, "
           f"{len(val_ids)} val) | arch={args.arch} | mode={args.slice_mode} | sam={args.use_sam} | device={device}")
 
+    disk_cache_dir = resolve_disk_cache_dir(cfg)
     train_transform = build_train_transform(args.augment)
     labeled_base = BraTSDataset(
         data_dir=cohort_dirs,
@@ -349,10 +351,17 @@ def main():
         patient_ids=labeled_ids,
         transform=train_transform,
         mode=args.slice_mode,
-        cache_data=True,
+        cache_data=False,
+        disk_cache_dir=disk_cache_dir,
     )
     labeled_train_ds = wrap_multi_slice_dataset(labeled_base, args.slices_per_volume)
-    labeled_loader = DataLoader(labeled_train_ds, batch_size=args.batch_size, shuffle=True, drop_last=False)
+    labeled_loader = DataLoader(
+        labeled_train_ds,
+        batch_size=args.batch_size,
+        shuffle=True,
+        drop_last=False,
+        pin_memory=(device == 'cuda'),
+    )
 
     unlabeled_dataset = BraTSDataset(
         data_dir=cohort_dirs,
@@ -361,6 +370,7 @@ def main():
         patient_ids=unlabeled_ids,
         mode=args.slice_mode,
         cache_data=False,
+        disk_cache_dir=disk_cache_dir,
     )
     val_dataset = BraTSDataset(
         data_dir=cohort_dirs,
@@ -368,7 +378,8 @@ def main():
         is_labeled=True,
         patient_ids=val_ids,
         mode=args.slice_mode,
-        cache_data=True,
+        cache_data=False,
+        disk_cache_dir=disk_cache_dir,
     )
 
     in_channels = 12 if args.slice_mode == "2.5d" else 4
@@ -494,7 +505,17 @@ def main():
                 blend_alpha=args.blend_alpha,
                 sam_builder=sam_builder,
             )
-            torch.save({'pseudo_pool': pseudo_labeled_pool, 'counts': counts}, pool_cache_out)
+            for ds_obj in (labeled_base, unlabeled_dataset, val_dataset):
+                if hasattr(ds_obj, '_vol_cache'):
+                    ds_obj._vol_cache.clear()
+            gc.collect()
+            tmp_cache = pool_cache_out + ".tmp"
+            torch.save(
+                {'pseudo_pool': pseudo_labeled_pool, 'counts': counts},
+                tmp_cache,
+                _use_new_zipfile_serialization=False,
+            )
+            os.replace(tmp_cache, pool_cache_out)
             print(f"  >> Cached pseudo pool -> {pool_cache_out}")
 
         print(
@@ -510,7 +531,13 @@ def main():
             pseudo_pool=pseudo_labeled_pool,
             transform=train_transform,
         )
-        semi_loader = DataLoader(semi_dataset, batch_size=args.batch_size, shuffle=True, drop_last=False)
+        semi_loader = DataLoader(
+            semi_dataset,
+            batch_size=args.batch_size,
+            shuffle=True,
+            drop_last=False,
+            pin_memory=(device == 'cuda'),
+        )
 
         retrain_opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
         retrain_sched = torch.optim.lr_scheduler.CosineAnnealingLR(

@@ -31,6 +31,7 @@ from src.utils.training_helpers import (
     evaluate_and_checkpoint,
     finalize_val_and_test,
     resolve_dataset_config,
+    resolve_disk_cache_dir,
     train_one_epoch,
     wrap_multi_slice_dataset,
 )
@@ -92,6 +93,7 @@ def main():
     print(f"\n[Supervised Training] ratio={args.ratio} ({len(labeled_ids)} train, {len(val_ids)} val) | "
           f"arch={args.arch} | mode={args.slice_mode} | device={device}")
 
+    disk_cache_dir = resolve_disk_cache_dir(cfg)
     train_base = BraTSDataset(
         data_dir=cohort_dirs,
         modalities=modalities,
@@ -99,7 +101,8 @@ def main():
         patient_ids=labeled_ids,
         transform=build_train_transform(args.augment),
         mode=args.slice_mode,
-        cache_data=True,
+        cache_data=False,
+        disk_cache_dir=disk_cache_dir,
     )
     train_dataset = wrap_multi_slice_dataset(train_base, args.slices_per_volume)
 
@@ -109,10 +112,17 @@ def main():
         is_labeled=True,
         patient_ids=val_ids,
         mode=args.slice_mode,
-        cache_data=True,
+        cache_data=False,
+        disk_cache_dir=disk_cache_dir,
     )
 
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True, drop_last=False)
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=args.batch_size,
+        shuffle=True,
+        drop_last=False,
+        pin_memory=(device == 'cuda'),
+    )
 
     in_channels = 12 if args.slice_mode == "2.5d" else 4
     model = build_segmentor(

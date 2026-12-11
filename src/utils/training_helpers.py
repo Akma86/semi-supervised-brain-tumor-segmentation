@@ -27,6 +27,12 @@ def resolve_dataset_config(cfg: dict, splits_override: Optional[str] = None) -> 
     return cohort_dirs, splits_path, modalities
 
 
+def resolve_disk_cache_dir(cfg: dict) -> str:
+    """Returns a persistent SSD mmap cache folder keyed by dataset name."""
+    ds_name = str(cfg.get('dataset', {}).get('name', 'default')).lower().replace(' ', '_')
+    return os.path.join("data", f".cache_{ds_name}")
+
+
 def build_loss_fn(loss_name: str = "subregion_dice_ce") -> nn.Module:
     """Builds segmentation loss supporting both labeled and weighted semi-supervised batches."""
     key = loss_name.lower().strip()
@@ -224,6 +230,7 @@ def finalize_val_and_test(
                 patient_ids=test_ids,
                 mode=slice_mode,
                 cache_data=False,
+                disk_cache_dir=getattr(val_dataset, 'disk_cache_dir', None),
             )
             m_test = evaluate_dataset_3d(
                 model=model,

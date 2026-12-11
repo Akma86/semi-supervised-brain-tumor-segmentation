@@ -210,7 +210,7 @@ def evaluate_dataset_3d(
                 pred_vol = postprocess_brats_prediction(pred_vol)
 
             gt_vol = np.zeros((H, W, D), dtype=np.uint8)
-            gt_vol[h0:h1, w0:w1, d0:d1] = entry['seg_crop']
+            gt_vol[h0:h1, w0:w1, d0:d1] = np.transpose(entry['seg_crop'], (1, 2, 0))
 
             # Crop metric evaluation to union of predicted/GT tumor voxels (exact mathematical match)
             union = (pred_vol > 0) | (gt_vol > 0)
